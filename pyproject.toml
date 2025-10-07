@@ -1,0 +1,11 @@
+[tool.poetry]
+name = "litejson"
+version = "0.1.0"
+description = "CLI tool to load JSON scripts into SQLite and query them"
+authors = ["User <user@example.com>"]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+
+[tool.poetry.dev-dependencies]
+pytest = "^7.0"
