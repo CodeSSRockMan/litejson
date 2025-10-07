@@ -9,5 +9,7 @@ venv/
 .vscode/
 *.sqlite
 output.txt
+custom_output.txt
 .pytest_cache/
 .env
+backups/

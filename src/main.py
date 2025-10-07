@@ -2,9 +2,13 @@ import argparse
 import json
 import sqlite3
 import re
+import shutil
 from pathlib import Path
+from datetime import datetime
 
 DB_FILE = Path("data.sqlite")
+BACKUP_DIR = Path("backups")
+MAX_BACKUPS = 5
 
 
 def create_db(db_file: Path = DB_FILE):
@@ -28,10 +32,33 @@ def load_json_to_db(conn: sqlite3.Connection, json_path: Path, table: str = "ite
     conn.commit()
 
 
+def backup_output(out_path: Path):
+    """Create a backup of the output file with timestamp."""
+    if not out_path.exists():
+        return
+    
+    BACKUP_DIR.mkdir(exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    backup_name = f"{out_path.stem}_{timestamp}{out_path.suffix}"
+    backup_path = BACKUP_DIR / backup_name
+    
+    shutil.copy(out_path, backup_path)
+    
+    # Keep only the last MAX_BACKUPS files
+    backups = sorted(BACKUP_DIR.glob(f"{out_path.stem}_*{out_path.suffix}"))
+    if len(backups) > MAX_BACKUPS:
+        for old_backup in backups[:-MAX_BACKUPS]:
+            old_backup.unlink()
+
+
 def query_to_file(conn: sqlite3.Connection, query: str, out_path: Path):
+    # Backup existing output file before clearing
+    backup_output(out_path)
+    
     cur = conn.cursor()
     cur.execute(query)
     rows = cur.fetchall()
+    # Clear and write new results
     with out_path.open("w") as f:
         for row in rows:
             f.write(str(row) + "\n")
@@ -43,6 +70,9 @@ def clear_db(db_file: Path = DB_FILE):
 
 
 def join_on_key(conn: sqlite3.Connection, key: str, out_path: Path):
+    # Backup existing output file before clearing
+    backup_output(out_path)
+    
     # only allow simple key names (alphanumeric + underscore)
     if not re.match(r"^[A-Za-z0-9_]+$", key):
         raise ValueError("join key contains invalid characters")
@@ -55,6 +85,7 @@ def join_on_key(conn: sqlite3.Connection, key: str, out_path: Path):
     )
     cur.execute(sql)
     rows = cur.fetchall()
+    # Clear and write new results
     with out_path.open("w") as f:
         for row in rows:
             f.write(str(row) + "\n")
